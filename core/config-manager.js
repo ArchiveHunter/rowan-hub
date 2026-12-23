@@ -87,6 +87,16 @@ const PLUGIN_SCHEMAS = {
       { name: 'topic_prefix', label: 'Topic Prefix', type: 'text',     placeholder: 'zigbee2mqtt' },
     ],
   },
+  switchbot: {
+    label: 'SwitchBot Bluetooth',
+    color: '#d32f2f',
+    defaultEnabled: false,
+    fields: [
+      { name: 'name', label: 'Device Name',   type: 'text', required: true },
+      { name: 'mac',  label: 'Bluetooth MAC', type: 'text', required: true, placeholder: 'C5:85:C5:46:62:67',
+        hint: 'In the SwitchBot app: the device → Settings (cog) → Device Info → BLE MAC. Heard through this machine\'s Bluetooth or a Rowan BLE Bridge (Settings → Integrations → Bluetooth).' },
+    ],
+  },
   daikin: {
     label: 'Daikin',
     color: '#2980b9',
@@ -249,6 +259,20 @@ function updateTimezone(timezone) {
   save(config);
 }
 
+// Bluetooth sources: this machine's adapter and Rowan BLE Bridges (core/ble.js)
+function getBluetooth() {
+  let bt = {};
+  try { bt = load().bluetooth || {}; } catch {}
+  return { local: bt.local !== false, bridges: Array.isArray(bt.bridges) ? bt.bridges : [] };
+}
+
+function setBluetooth({ local, bridges }) {
+  const config = load();
+  config.bluetooth = { local: local !== false, bridges };
+  save(config);
+  return config.bluetooth;
+}
+
 function getMqttBrokerEnabled() {
   try { return load().mqtt_broker?.enabled === true; } catch { return false; }
 }
@@ -277,4 +301,4 @@ function completeSetup({ bridgeName, passcode, discriminator, latitude, longitud
   save(config);
 }
 
-module.exports = { load, save, pluginPath, addDevice, updateDevice, removeDevice, toggleDevice, updatePluginGlobal, togglePlugin, getPlugins, getEnabledPluginNames, getSchemas, updateLocation, updateTimezone, isSetupComplete, completeSetup, getMqttBrokerEnabled, setMqttBrokerEnabled };
+module.exports = { load, save, pluginPath, addDevice, updateDevice, removeDevice, toggleDevice, updatePluginGlobal, togglePlugin, getPlugins, getEnabledPluginNames, getSchemas, updateLocation, updateTimezone, isSetupComplete, completeSetup, getMqttBrokerEnabled, setMqttBrokerEnabled, getBluetooth, setBluetooth };

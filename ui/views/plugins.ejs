@@ -5,7 +5,7 @@
 </head>
 <body>
 <%
-  var ICONS = { wled: 'strip', tasmota: 'plug', ewelink: 'cloud', shelly: 'switch', mqtt: 'broadcast', zigbee2mqtt: 'mesh', daikin: 'climate' };
+  var ICONS = { wled: 'strip', tasmota: 'plug', ewelink: 'cloud', shelly: 'switch', mqtt: 'broadcast', zigbee2mqtt: 'mesh', switchbot: 'sensor', daikin: 'climate' };
   var BLURB = {
     wled: 'LED strips running WLED, on your network',
     tasmota: 'Plugs and switches running Tasmota firmware',
@@ -13,6 +13,7 @@
     shelly: 'Shelly relays, dimmers and rollers',
     mqtt: 'Any device that talks MQTT',
     zigbee2mqtt: 'Zigbee devices through a Zigbee2MQTT bridge',
+    switchbot: 'SwitchBot thermometers, read over Bluetooth — no SwitchBot hub needed',
     daikin: 'Daikin air conditioners on your network',
   };
 %>
@@ -22,6 +23,9 @@
   .plugin-settings { margin-top: 12px; max-width: 520px; }
   .plugin-settings--disabled { opacity: .55; }
   .plugin-settings-footer { display: flex; align-items: center; gap: 12px; }
+  .checkbox-row { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 500; }
+  .bridge-list { list-style: none; padding: 0; margin: 0 0 12px; font-size: 14px; }
+  .bridge-list li { padding: 6px 0; overflow-wrap: anywhere; }
   .save-status { font-size: 13px; }
   @media (max-width: 760px) { .plugin-card details { margin-left: 0; } }
 </style>
@@ -89,6 +93,46 @@
           </div>
           <a class="btn btn-secondary btn-sm" href="/mqtt"><%= brokerRunning ? 'Manage' : 'Set up' %></a>
         </div>
+        <%
+          var btLocal = bluetooth.status.local;
+          var btLocalText = !btLocal.enabled ? 'Off' : btLocal.state === 'listening' ? 'Listening' : btLocal.state === 'unavailable' ? 'Unavailable' : 'Not needed yet';
+          var btUp = bluetooth.status.bridges.filter(function (b) { return b.connected; }).length;
+        %>
+        <div class="row plugin-card" id="bluetooth-card">
+          <span class="row-icon"><%- include('partials/icon', { name: 'broadcast' }) %></span>
+          <div class="row-main">
+            <div class="row-title">Bluetooth</div>
+            <div class="row-sub">This machine: <%= btLocalText %> · <%= bluetooth.bridges.length ? btUp + ' of ' + bluetooth.bridges.length + ' bridge' + (bluetooth.bridges.length === 1 ? '' : 's') + ' connected' : 'No bridges' %> · for Bluetooth sensors such as SwitchBot</div>
+          </div>
+          <details<%= bluetooth.bridges.length ? '' : ' open' %>>
+            <summary>Sources &amp; bridges</summary>
+            <div class="plugin-settings">
+              <form id="bluetooth-form">
+                <div class="form-group">
+                  <label class="checkbox-row"><input type="checkbox" name="local" <%= bluetooth.local ? 'checked' : '' %>> Use this machine's Bluetooth</label>
+                  <% if (btLocal.error) { %><span class="form-hint">Unavailable: <%= btLocal.error %></span><% } %>
+                </div>
+                <div class="form-group">
+                  <label for="bluetooth-bridges">Rowan BLE Bridges</label>
+                  <input type="text" id="bluetooth-bridges" name="bridges" value="<%= bluetooth.bridges.join(', ') %>" placeholder="192.168.1.60">
+                  <span class="form-hint">IP addresses of ESP32 bridges placed nearer your sensors, separated by commas. Give each one a fixed IP in your router.</span>
+                </div>
+                <% if (bluetooth.status.bridges.length) { %>
+                <ul class="bridge-list">
+                  <% bluetooth.status.bridges.forEach(function (b) { %>
+                  <li><span class="pill<%= b.connected ? ' pill--success' : '' %>"><%= b.connected ? 'Connected' : 'Not connected' %></span>
+                    <a href="http://<%= b.host %>/" target="_blank" rel="noopener"><%= b.name || b.host %></a><%= b.name ? ' · ' + b.host : '' %><%= b.version ? ' · firmware ' + b.version : '' %><%= b.error ? ' · ' + b.error : '' %></li>
+                  <% }); %>
+                </ul>
+                <% } %>
+                <div class="plugin-settings-footer">
+                  <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                  <span class="save-status" aria-live="polite"></span>
+                </div>
+              </form>
+            </div>
+          </details>
+        </div>
       </div>
 
     </div>
@@ -113,6 +157,27 @@
         showToast(err.message, 'error');
       }
     });
+  });
+
+  var btForm = document.getElementById('bluetooth-form');
+  btForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var statusEl = btForm.querySelector('.save-status');
+    var btn = btForm.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    statusEl.textContent = 'Saving…';
+    statusEl.style.color = 'var(--text-muted)';
+    try {
+      await api('PUT', '/api/bluetooth', { local: btForm.elements.local.checked, bridges: btForm.elements.bridges.value });
+      statusEl.textContent = 'Saved — connecting…';
+      statusEl.style.color = 'var(--success-text)';
+      setTimeout(function () { location.reload(); }, 3000); // show the bridges' connection status
+    } catch (err) {
+      statusEl.textContent = err.message;
+      statusEl.style.color = 'var(--danger)';
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   document.querySelectorAll('.plugin-settings-form').forEach(function (form) {

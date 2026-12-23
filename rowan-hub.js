@@ -12,6 +12,7 @@ const pushManager = require('./core/push-manager');
 const mqttBroker = require('./core/mqtt-broker');
 const configManager = require('./core/config-manager');
 const timezone = require('./core/timezone');
+const ble = require('./core/ble');
 
 async function main() {
   const configPath = path.join(__dirname, 'config.yaml');
@@ -56,6 +57,9 @@ async function main() {
       if (mqttClient) { mqttClient.end(true); mqttClient = null; }
     }
   }
+
+  // Before plugins subscribe, so this machine's Bluetooth isn't started when it's switched off
+  ble.configure(configManager.getBluetooth());
 
   const groups = groupsManager.getAll();
   bridge.setHiddenDevices(groupsManager.hiddenDeviceIds(groups));

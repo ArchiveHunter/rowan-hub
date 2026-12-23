@@ -44,6 +44,7 @@ Most smart home bridges lock you into one ecosystem. Rowan Hub uses the open Mat
 | **Shelly** | HTTP REST (Gen1) / WebSocket JSON-RPC (Gen2) | ✅ | — | power, brightness |
 | **MQTT** | MQTT pub/sub | ✅ | — | configurable (power, temperature, humidity, …) |
 | **Zigbee2MQTT** | MQTT (auto-discovers capabilities via Z2M) | ✅ | — | power, brightness, colour temp, temperature, humidity, contact, motion |
+| **SwitchBot** | Bluetooth LE advertisements (via BlueZ) | ✅ | — | temperature, humidity (Meter, Meter Plus, Indoor/Outdoor) |
 | **Daikin** | HTTP REST (legacy firmware only) | ✅ | — | power, temperature, target temperature, HVAC mode |
 
 ---
@@ -170,6 +171,7 @@ plugins:
   shelly:       { enabled: false }
   mqtt:         { enabled: false }
   zigbee2mqtt:  { enabled: false }
+  switchbot:    { enabled: false }
   daikin:       { enabled: false }
 ```
 
@@ -235,6 +237,12 @@ devices:
     id: office-motion
     name: Office Motion
     device_name: office_motion_sensor   # Z2M friendly name
+
+  # SwitchBot thermometer (Bluetooth)
+  - plugin: switchbot
+    id: bedroom-sensor
+    name: Bedroom Sensor
+    mac: C5:85:C5:46:62:67   # SwitchBot app → device → Settings → Device Info → BLE MAC
 
   # Daikin AC (legacy firmware only)
   - plugin: daikin
@@ -304,6 +312,22 @@ State topic: `zigbee2mqtt/{device_name}`
 Command topic: `zigbee2mqtt/{device_name}/set`
 
 Requires Zigbee2MQTT running with a compatible USB coordinator (CC2652, Sonoff Zigbee Dongle Plus, etc.).
+
+### SwitchBot
+
+Reads SwitchBot thermometer/hygrometers — Meter, Meter Plus and the Indoor/Outdoor Thermo-Hygrometer — from the Bluetooth LE advertisements they broadcast every couple of seconds. No pairing, SwitchBot account or SwitchBot hub needed. Each one appears in the home apps as a temperature sensor and a humidity sensor.
+
+Needs a Bluetooth adapter on the Rowan Hub machine and BlueZ running (`sudo apt install bluez`; `bluetoothctl show` should list a powered controller). Rowan Hub talks to BlueZ over D-Bus as its own user — no root or capabilities needed. If Bluetooth isn't available the hub still starts and retries every 30 s. The installer adds BlueZ when the machine has a Bluetooth adapter. The sensor must be within Bluetooth range of the hub or of a [Rowan BLE Bridge](#rowan-ble-bridge); a reading that stops for 2 minutes marks it offline.
+
+### Rowan BLE Bridge
+
+For Bluetooth sensors out of the hub's range, or a hub with no Bluetooth at all. A Rowan BLE Bridge is an ESP32 (any classic ESP32 DevKit, about £5) running the firmware in [`firmware/ble-bridge/`](firmware/ble-bridge/README.md), placed somewhere central. It listens for Bluetooth advertisements and relays them over Wi-Fi; it never pairs with or connects to a device.
+
+- **Set up:** flash it once over USB (PlatformIO), join its **Rowan-BLE-XXXX** Wi-Fi from a phone, pick your Wi-Fi and set a bridge password. Give it a fixed IP in your router.
+- **Add it:** **Settings → Integrations → Bluetooth** — enter the bridge's IP (several, comma-separated, if you have more than one). It connects straight away and shows *Connected* with the firmware version. *Use this machine's Bluetooth* can be switched off for a hub without an adapter.
+- **How it connects:** Rowan Hub opens the connection (TCP 8077, one JSON line per advert), so the bridge works on an isolated IoT network that can't reach the hub. A dropped connection retries from 5 s up to every 60 s.
+- **Several sources:** a sensor heard by the hub and a bridge, or by two bridges, takes readings from all of them — nothing to configure per device.
+- **Updates and tuning:** over Wi-Fi with `curl` and the bridge password (`POST /update`, `GET /scan`) — see the firmware README. Its status page, `http://<bridge IP>/`, lists every Bluetooth device it can hear with signal strength, which helps when choosing where to put it.
 
 ### Daikin
 
@@ -457,6 +481,7 @@ rowan-hub/
 │   ├── auth.js               # Login, password hashing, signed session cookies
 │   ├── validate.js           # Scene + automation input validation
 │   ├── mqtt-broker.js        # Internal Mosquitto broker control + credentials
+│   ├── ble.js                # Bluetooth LE sources: this machine (BlueZ over D-Bus) + Rowan BLE Bridges
 │   ├── ui-server.js          # Express web server + API
 │   ├── push-manager.js       # Web push notifications + update checks
 │   ├── logger.js             # Console patch + SSE log stream
@@ -468,7 +493,10 @@ rowan-hub/
 │   ├── shelly/
 │   ├── mqtt/
 │   ├── zigbee2mqtt/
+│   ├── switchbot/
 │   └── daikin/
+├── firmware/
+│   └── ble-bridge/           # ESP32 Rowan BLE Bridge (PlatformIO)
 └── ui/
     ├── views/                # EJS templates
     │   └── partials/

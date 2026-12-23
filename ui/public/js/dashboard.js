@@ -7,7 +7,7 @@
   var devices = {};
   (window.DEVICES || []).forEach(function (d) { devices[d.id] = d; d.state = d.state || {}; });
 
-  var PLUGIN_LABELS = { wled: 'WLED', tasmota: 'Tasmota', ewelink: 'eWeLink', shelly: 'Shelly', mqtt: 'MQTT', zigbee2mqtt: 'Zigbee2MQTT', daikin: 'Daikin' };
+  var PLUGIN_LABELS = { wled: 'WLED', tasmota: 'Tasmota', ewelink: 'eWeLink', shelly: 'Shelly', mqtt: 'MQTT', zigbee2mqtt: 'Zigbee2MQTT', switchbot: 'SwitchBot', daikin: 'Daikin' };
 
   var SWATCHES = [
     { label: 'Warm white', hue: 32, saturation: 45, hex: '#FFD9A6' },

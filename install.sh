@@ -52,6 +52,15 @@ else
   success "avahi-daemon running"
 fi
 
+# BlueZ — only where there's a Bluetooth adapter (SwitchBot sensors; Rowan BLE Bridges work without it)
+if ls /sys/class/bluetooth/hci* &>/dev/null && ! command -v bluetoothctl &>/dev/null; then
+  info "Bluetooth adapter found — installing BlueZ…"
+  apt-get install -y -qq bluez
+  systemctl enable bluetooth --quiet 2>/dev/null || true
+  systemctl start bluetooth 2>/dev/null || true
+  success "BlueZ installed"
+fi
+
 # mosquitto (installed but not started — user enables via the MQTT page in the web UI)
 if ! command -v mosquitto &>/dev/null; then
   info "Installing Mosquitto MQTT broker…"

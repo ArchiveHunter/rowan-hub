@@ -17,6 +17,7 @@ const auth = require('./auth');
 const describe = require('./describe');
 const timezone = require('./timezone');
 const activityLog = require('./activity-log');
+const ble = require('./ble');
 const { version } = require('../package.json');
 
 const CERT_PATH = path.join(__dirname, '..', 'rowan-hub-cert.pem');
@@ -53,6 +54,8 @@ function capabilitiesFromConfig(deviceCfg) {
       return ['power', 'hvacMode', 'targetTemperature'];
     case 'mqtt':
       return (deviceCfg.capabilities || '').split(',').map(c => c.trim()).filter(Boolean);
+    case 'switchbot':
+      return ['temperature', 'humidity'];
     default:
       return ['power'];
   }
@@ -312,7 +315,7 @@ async function startUiServer(registry, config, scheduler, bridge) {
   });
 
   app.get('/plugins', async (req, res) => {
-    res.render('plugins', { plugins: configManager.getPlugins(), schemas: configManager.getSchemas(), brokerRunning: await mqttBroker.isRunning(), page: 'settings', tab: 'integrations' });
+    res.render('plugins', { plugins: configManager.getPlugins(), schemas: configManager.getSchemas(), brokerRunning: await mqttBroker.isRunning(), bluetooth: { ...configManager.getBluetooth(), status: ble.status() }, page: 'settings', tab: 'integrations' });
   });
 
   app.get('/mqtt', async (req, res) => {
@@ -493,6 +496,27 @@ async function startUiServer(registry, config, scheduler, bridge) {
     try {
       configManager.togglePlugin(req.params.name, Boolean(req.body.enabled));
       res.json({ ok: true });
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  // ─── API: Bluetooth ──────────────────────────────────────────────────────────
+
+  app.get('/api/bluetooth', (req, res) => {
+    res.json({ ...configManager.getBluetooth(), status: ble.status() });
+  });
+
+  // Applies live: bridges connect/disconnect straight away
+  app.put('/api/bluetooth', (req, res) => {
+    try {
+      const bridges = ble.parseBridges(req.body.bridges);
+      const bad = bridges.find(h => !ble.isValidHost(h));
+      if (bad) throw new Error(`"${bad}" isn't an IP address or hostname`);
+      if (bridges.length > 10) throw new Error('Up to 10 bridges');
+      const saved = configManager.setBluetooth({ local: req.body.local !== false && req.body.local !== 'false', bridges });
+      ble.configure(saved);
+      res.json({ ok: true, ...saved });
     } catch (e) {
       res.status(400).json({ error: e.message });
     }
