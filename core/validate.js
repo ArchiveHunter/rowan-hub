@@ -1,4 +1,4 @@
-// Input validation for scenes and automations — both are stored as JSON and replayed
+// Input validation for scenes, automations and groups — all are stored as JSON and replayed
 // against devices, so only known fields with sane values are accepted.
 
 function name(v) {
@@ -44,6 +44,26 @@ function scene(data, partial = false) {
   return out;
 }
 
+function members(list) {
+  if (!Array.isArray(list)) throw new Error('Pick the devices for this group');
+  const ids = [...new Set(list.filter(id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id)))];
+  if (ids.length < 2) throw new Error('A group needs at least two devices');
+  if (ids.length > 20) throw new Error('Too many devices (max 20)');
+  return ids;
+}
+
+function group(data, partial = false) {
+  const out = {};
+  if (!partial || data.name !== undefined) out.name = name(data.name);
+  if (!partial || data.members !== undefined) out.members = members(data.members);
+  if (data.room !== undefined) {
+    if (typeof data.room !== 'string' || data.room.length > 40) throw new Error('Room is too long (max 40 characters)');
+    out.room = data.room.trim();
+  }
+  if (data.hideMembers !== undefined) out.hideMembers = Boolean(data.hideMembers);
+  return out;
+}
+
 function automation(data, partial = false) {
   const out = {};
   if (!partial || data.name !== undefined) out.name = name(data.name);
@@ -53,4 +73,4 @@ function automation(data, partial = false) {
   return out;
 }
 
-module.exports = { scene, automation };
+module.exports = { scene, automation, group };

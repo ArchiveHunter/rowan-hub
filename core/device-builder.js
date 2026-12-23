@@ -372,4 +372,53 @@ function buildPresetEndpoint(deviceConfig, driver, presetName) {
   return endpoint;
 }
 
-module.exports = { buildEndpoints };
+// ── Group endpoint ────────────────────────────────────────────────────────────
+
+// One switch standing in for several devices: on while any member is on; switching it switches
+// every member. Members that are disabled or missing are skipped.
+function buildGroupEndpoint(group, registry) {
+  const id = `group-${group.id}`;
+  const endpoint = new Endpoint(
+    OnOffPlugInUnitDevice.with(BridgedDeviceBasicInformationServer, FixedLabelServer),
+    {
+      id,
+      fixedLabel: roomLabel(group),
+      bridgedDeviceBasicInformation: {
+        ...bridgeInfo({ ...group, id }),
+        serialNumber: `rowan-group-${group.id}`.slice(0, 32),
+      },
+      onOff: { onOff: anyMemberOn(group, registry) },
+    }
+  );
+
+  let syncing = false;
+  const takeOrigin = trackOrigin(endpoint);
+
+  endpoint.events.onOff.onOff$Changed.on(async value => {
+    if (syncing) return;
+    const origin = { ...(takeOrigin() || { source: 'matter' }), group: group.name };
+    await Promise.all(group.members.filter(m => registry.get(m)).map(m =>
+      registry.set(m, 'power', value, origin).catch(e => logErr(`${group.name} → ${m}`, 'power', e))));
+  });
+
+  registry.on('state', async ({ deviceId }) => {
+    if (!group.members.includes(deviceId)) return;
+    const on = anyMemberOn(group, registry);
+    syncing = true;
+    try {
+      if (endpoint.state.onOff.onOff !== on) await endpoint.set({ onOff: { onOff: on } });
+    } catch (e) {
+      console.warn(`[Matter:${group.name}] state sync failed: ${e.message}`);
+    } finally {
+      syncing = false;
+    }
+  });
+
+  return endpoint;
+}
+
+function anyMemberOn(group, registry) {
+  return group.members.some(m => registry.get(m)?.state?.on === true);
+}
+
+module.exports = { buildEndpoints, buildGroupEndpoint };

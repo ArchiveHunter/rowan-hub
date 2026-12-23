@@ -54,7 +54,7 @@ function record(entry) {
     console.warn(`[Activity] Could not write: ${err.message}`);
   }
   const who = SOURCES[e.source] || e.source;
-  console.log(`[Activity] ${e.name}: ${actionText(e)} — ${who}${e.by ? ` (${e.by})` : ''}${e.scene ? ` via scene "${e.scene}"` : ''}${e.failed ? ` — FAILED: ${e.failed}` : ''}`);
+  console.log(`[Activity] ${e.name}: ${actionText(e)} — ${who}${e.by ? ` (${e.by})` : ''}${e.scene ? ` via scene "${e.scene}"` : ''}${e.group ? ` via group "${e.group}"` : ''}${e.failed ? ` — FAILED: ${e.failed}` : ''}`);
 }
 
 function actionText(e) {
@@ -71,7 +71,7 @@ function toAction(capability, value) {
 }
 
 // ─── Origins ──────────────────────────────────────────────────────────────────
-// An origin says who asked: { source, by?, scene? }
+// An origin says who asked: { source, by?, scene?, group? }
 
 // bridge.js supplies fabricIndex → { vendorId, label }
 function setFabricResolver(fn) { fabricResolver = fn; }

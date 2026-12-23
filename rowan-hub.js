@@ -7,6 +7,7 @@ const { Registry } = require('./core/registry');
 const { startUiServer } = require('./core/ui-server');
 const Scheduler = require('./core/scheduler');
 const scenesManager = require('./core/scenes-manager');
+const groupsManager = require('./core/groups-manager');
 const pushManager = require('./core/push-manager');
 const mqttBroker = require('./core/mqtt-broker');
 const configManager = require('./core/config-manager');
@@ -56,6 +57,9 @@ async function main() {
     }
   }
 
+  const groups = groupsManager.getAll();
+  bridge.setHiddenDevices(groupsManager.hiddenDeviceIds(groups));
+
   for (const deviceConfig of config.devices) {
     if (deviceConfig.enabled === false) {
       console.log(`[Rowan Hub] Skipping disabled device: ${deviceConfig.name}`);
@@ -92,6 +96,10 @@ async function main() {
 
   for (const scene of scenesManager.getAll()) {
     await bridge.addScene(scene, registry);
+  }
+
+  for (const group of groups) {
+    await bridge.addGroup(group, registry);
   }
 
   try {

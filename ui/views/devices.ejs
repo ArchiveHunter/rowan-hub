@@ -16,6 +16,9 @@
     if (d.channel !== undefined && d.channel !== null && d.channel !== '') bits.push('channel ' + d.channel);
     return bits.join(' · ');
   }
+  var NAMES = {}, groupOf = {};
+  devices.forEach(function (d) { NAMES[d.id] = d.name; });
+  deviceGroups.forEach(function (g) { g.members.forEach(function (m) { (groupOf[m] = groupOf[m] || []).push(g); }); });
 %>
 <div class="app">
   <%- include('partials/sidebar') %>
@@ -66,6 +69,7 @@
               <%= device.name %>
               <% if (disabled) { %><span class="pill">Disabled</span>
               <% } else if (!live) { %><span class="pill pill--warn">Restart to activate</span><% } %>
+              <% (groupOf[device.id] || []).forEach(function (g) { %><span class="pill" title="<%= g.hideMembers !== false ? 'Home apps show the group instead of this device' : 'Also in your home apps on its own' %>">In “<%= g.name %>”</span><% }); %>
             </div>
             <div class="row-sub"><%= details(device, anyRoom) %></div>
           </div>
@@ -88,6 +92,41 @@
       <% if (!anyRoom) { %>
       <p class="text-muted" style="font-size:14px">Tip: give each device a <strong>Room</strong> (Edit) to group them here and on the Home screen.</p>
       <% } %>
+      <% } %>
+
+      <% if (devices.length > 1) { %>
+      <section aria-label="Groups" style="margin-top:32px">
+        <div class="section-head">
+          <h2>Groups</h2><span class="count"><%= deviceGroups.length %> group<%= deviceGroups.length === 1 ? '' : 's' %></span>
+          <button class="btn btn-secondary btn-sm" id="btn-add-group" style="margin-left:auto"><%- include('partials/icon', { name: 'plus', size: 16, stroke: 2.2 }) %>New group</button>
+        </div>
+        <% if (deviceGroups.length === 0) { %>
+        <p class="text-muted" style="font-size:14px">Put several switches together as one — for example two floodlights as “Yard Lights”. Apple Home, Alexa and Google Home see a single switch that turns them all on or off.</p>
+        <% } else { %>
+        <div class="list">
+          <% deviceGroups.forEach(function (g) {
+               var missing = g.members.filter(function (m) { return !NAMES[m]; }); %>
+          <div class="row" data-group-id="<%= g.id %>">
+            <span class="row-icon"><%- include('partials/icon', { name: 'switch' }) %></span>
+            <div class="row-main">
+              <div class="row-title"><%= g.name %></div>
+              <div class="row-sub">
+                <%= [g.room].concat([describe.joinNames(g.members.filter(function (m) { return NAMES[m]; }).map(function (m) { return NAMES[m]; }))]).filter(Boolean).join(' · ') %>
+                <% if (g.hideMembers === false) { %> · each device also shown on its own<% } %>
+              </div>
+              <% if (missing.length) { %>
+              <p class="warn-text"><%- include('partials/icon', { name: 'warn', size: 15, stroke: 2 }) %><%= missing.length %> removed device<%= missing.length === 1 ? '' : 's' %> will be skipped</p>
+              <% } %>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-secondary btn-sm btn-edit-group" data-id="<%= g.id %>"><%- include('partials/icon', { name: 'edit', size: 16 }) %>Edit</button>
+              <button class="btn-icon btn-delete-group" data-id="<%= g.id %>" data-name="<%= g.name %>" aria-label="Delete <%= g.name %>" title="Delete"><%- include('partials/icon', { name: 'trash', size: 18 }) %></button>
+            </div>
+          </div>
+          <% }); %>
+        </div>
+        <% } %>
+      </section>
       <% } %>
 
     </div>
@@ -154,6 +193,47 @@
   </div>
 </div>
 
+<!-- Group -->
+<div class="modal-overlay" id="group-modal" role="dialog" aria-modal="true" aria-labelledby="group-modal-title">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="group-modal-title">New group</h2>
+      <button class="modal-close" data-modal="group-modal" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="group-id">
+      <div class="form-group">
+        <label class="form-label" for="group-name">Name</label>
+        <input type="text" class="form-input" id="group-name" placeholder="e.g. Yard Lights" maxlength="80">
+        <span class="form-hint">What you'll say to Siri, Alexa or Google.</span>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="group-room">Room <span class="text-muted">(optional)</span></label>
+        <input type="text" class="form-input" id="group-room" list="room-options" maxlength="40">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Devices</label>
+        <div id="group-members" class="list" style="padding:4px 16px"></div>
+        <span class="form-hint">Pick two or more. The group is on while any of them is on.</span>
+      </div>
+      <div class="form-group">
+        <div style="display:flex;align-items:center;gap:12px;justify-content:space-between">
+          <label class="form-label" for="group-hide" style="margin:0">Only show the group in home apps</label>
+          <label class="toggle-switch">
+            <input type="checkbox" id="group-hide" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <span class="form-hint">The devices' own switches leave Apple Home, Alexa and Google Home, along with any home-app routines that use them. They stay here in Rowan Hub, and in your scenes and automations.</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-modal="group-modal">Cancel</button>
+      <button class="btn btn-primary" id="btn-save-group">Save group</button>
+    </div>
+  </div>
+</div>
+
 <datalist id="room-options">
   <% devices.map(function (d) { return (d.room || '').trim(); }).filter(function (r, i, a) { return r && a.indexOf(r) === i; }).forEach(function (r) { %>
   <option value="<%= r %>"></option>
@@ -164,8 +244,10 @@
   window.DEVICES_DATA = <%- JSON.stringify(devices).replace(/</g, '\\u003c') %>;
   window.PLUGIN_SCHEMAS = <%- JSON.stringify(schemas).replace(/</g, '\\u003c') %>;
   window.ENABLED_PLUGINS = <%- JSON.stringify(enabledPlugins).replace(/</g, '\\u003c') %>;
+  window.GROUPS = <%- JSON.stringify(deviceGroups).replace(/</g, '\\u003c') %>;
 </script>
 <script src="/js/main.js"></script>
 <script src="/js/config.js"></script>
+<script src="/js/groups.js"></script>
 </body>
 </html>

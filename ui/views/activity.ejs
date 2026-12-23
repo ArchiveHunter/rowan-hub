@@ -82,7 +82,7 @@
               <span class="pill<%= e.failed ? ' pill--danger' : e.action === 'off' ? ' pill--warn' : e.action === 'on' ? ' pill--success' : '' %>"><%= activityLog.actionText(e) %><%= e.failed ? ' — failed' : '' %></span>
             </div>
             <div class="row-sub">
-              <strong><%= activityLog.sourceName(e.source) %></strong><% if (e.by) { %> · <%= e.by %><% } %><% if (e.scene) { %> · scene “<%= e.scene %>”<% } %><% if (e.failed) { %> · <%= e.failed %><% } %>
+              <strong><%= activityLog.sourceName(e.source) %></strong><% if (e.by) { %> · <%= e.by %><% } %><% if (e.scene) { %> · scene “<%= e.scene %>”<% } %><% if (e.group) { %> · group “<%= e.group %>”<% } %><% if (e.failed) { %> · <%= e.failed %><% } %>
             </div>
           </div>
           <div class="row-meta" style="flex-basis:auto;text-align:right"><strong><%= timeLabel(e.ts) %></strong></div>

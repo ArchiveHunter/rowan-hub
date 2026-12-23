@@ -16,6 +16,7 @@ Most smart home bridges lock you into one ecosystem. Rowan Hub uses the open Mat
 - **Runs locally** — no cloud required for device control
 - **No Alexa skill needed** — Matter bridges work natively without publishing
 - **Devices, scenes, and automations** — managed in one place, visible everywhere
+- **Groups** — put several switches together (two floodlights → “Yard Lights”) and your home apps see just one
 - **Activity log** — every on/off, and whether it came from Apple Home, Alexa, Google Home, the web UI, an automation or the device itself
 
 ---
@@ -383,7 +384,7 @@ The UI works on desktop (sidebar) and phones (bottom tab bar), in **Light, Dark 
 | Page | What it does |
 |---|---|
 | **Home** | Devices grouped by room — tap a tile to switch it on/off, the arrow opens brightness, colour and presets. Shows the next automation, your scenes and which home apps are paired |
-| **Devices** | Add, edit, remove and enable/disable devices. Give each one a **Room** (groups the Home screen) and a **Type** (its icon) |
+| **Devices** | Add, edit, remove and enable/disable devices. Give each one a **Room** (groups the Home screen) and a **Type** (its icon). **Groups** at the bottom put several switches together as one switch in your home apps — on while any of them is on, switching it switches them all. By default the devices' own switches are taken out of the home apps (they stay in Rowan Hub, scenes and automations); changes reach the home apps after a restart |
 | **Scenes** | Create named scenes — each also appears as a switch in your home apps. Turn on **Trigger sensor for routines** to add a “<scene> Trigger” contact sensor that opens for 10 seconds whenever the scene runs, so one home app's scene can start another's routine (e.g. a Siri scene that sets off an Alexa routine playing music) |
 | **Automations** | Time and sunrise/sunset rules, written as plain sentences with their next run time; warns when a rule uses a disabled device |
 | **Settings → General** | Connected home apps, pairing QR + setup code, appearance, account, location |

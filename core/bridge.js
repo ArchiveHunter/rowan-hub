@@ -7,7 +7,7 @@ const { BridgedDeviceBasicInformationServer } = require('@matter/main/behaviors/
 const { OnOffPlugInUnitDevice } = require('@matter/main/devices/on-off-plug-in-unit');
 const { ContactSensorDevice } = require('@matter/main/devices/contact-sensor');
 const { DeviceCommissioner } = require('@matter/protocol');
-const { buildEndpoints } = require('./device-builder');
+const { buildEndpoints, buildGroupEndpoint } = require('./device-builder');
 const activityLog = require('./activity-log');
 
 // Long enough for a home app to notice and start a routine on "opened"
@@ -21,6 +21,12 @@ class RowanHubBridge {
     this._deviceEndpoints = new Map(); // deviceId → Endpoint[]
     this._sceneSensors = new Map(); // sceneId → { endpoint, timer }
     this._windowOpen = false;
+    this._hiddenDevices = new Set(); // group members kept out of the home apps
+  }
+
+  // Fixed at startup, like the groups themselves — so enabling a device later follows the same rule
+  setHiddenDevices(ids) {
+    this._hiddenDevices = new Set(ids);
   }
 
   async init() {
@@ -66,6 +72,10 @@ class RowanHubBridge {
   }
 
   async addDevice(deviceConfig, driver) {
+    if (this._hiddenDevices.has(deviceConfig.id)) {
+      console.log(`[Rowan Hub] ${deviceConfig.name}: shown in home apps through its group only`);
+      return;
+    }
     const endpoints = buildEndpoints(deviceConfig, driver);
     for (const ep of endpoints) {
       await this._aggregator.add(ep);
@@ -126,6 +136,11 @@ class RowanHubBridge {
     });
 
     console.log(`[Rowan Hub] Registered scene: ${scene.name}`);
+  }
+
+  async addGroup(group, registry) {
+    await this._aggregator.add(buildGroupEndpoint(group, registry));
+    console.log(`[Rowan Hub] Registered group: ${group.name} (${group.members.length} devices)`);
   }
 
   // A contact sensor that opens for a few seconds whenever the scene runs. Home apps can't run

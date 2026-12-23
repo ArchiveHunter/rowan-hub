@@ -10,6 +10,7 @@ const logger = require('./logger');
 const configManager = require('./config-manager');
 const automationsManager = require('./automations-manager');
 const scenesManager = require('./scenes-manager');
+const groupsManager = require('./groups-manager');
 const pushManager = require('./push-manager');
 const mqttBroker = require('./mqtt-broker');
 const auth = require('./auth');
@@ -301,6 +302,7 @@ async function startUiServer(registry, config, scheduler, bridge) {
     const liveIds = new Set(registry.getAll().map(d => d.id));
     res.render('devices', {
       devices: cfg.devices,
+      deviceGroups: groupsManager.getAll(),
       liveIds: [...liveIds],
       schemas: configManager.getSchemas(),
       enabledPlugins: configManager.getEnabledPluginNames(),
@@ -560,6 +562,33 @@ async function startUiServer(registry, config, scheduler, bridge) {
     } catch (e) {
       res.status(400).json({ error: e.message });
     }
+  });
+
+  // ─── API: groups ─────────────────────────────────────────────────────────────
+  // Home apps only see group changes after a restart (new Matter endpoints)
+
+  function checkGroupMembers(body) {
+    if (!Array.isArray(body.members)) return;
+    const known = new Set((configManager.load().devices || []).map(d => d.id));
+    const unknown = body.members.filter(id => !known.has(id));
+    if (unknown.length) throw new Error(`Unknown device: ${unknown.join(', ')}`);
+  }
+
+  app.get('/api/groups', (req, res) => res.json(groupsManager.getAll()));
+
+  app.post('/api/groups', (req, res) => {
+    try { checkGroupMembers(req.body); res.json(groupsManager.create(req.body)); }
+    catch (e) { res.status(400).json({ error: e.message }); }
+  });
+
+  app.put('/api/groups/:id', (req, res) => {
+    try { checkGroupMembers(req.body); res.json(groupsManager.update(req.params.id, req.body)); }
+    catch (e) { res.status(400).json({ error: e.message }); }
+  });
+
+  app.delete('/api/groups/:id', (req, res) => {
+    try { groupsManager.delete(req.params.id); res.json({ ok: true }); }
+    catch (e) { res.status(400).json({ error: e.message }); }
   });
 
   // ─── API: automations ────────────────────────────────────────────────────────

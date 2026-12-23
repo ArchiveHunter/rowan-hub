@@ -15,6 +15,7 @@ module.exports = {
     exec_mode: 'fork',
     autorestart: true,
     watch: false,
+    time: true,           // prefix each log line with a timestamp
     ...user,
     env: { NODE_ENV: 'production' }
   }]
